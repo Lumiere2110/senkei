@@ -1,105 +1,132 @@
-import type { Mat2, Rect2D, TransformId, Vec2 } from '../math/linalg';
+import type { Box3D, Mat2XZ, Vec3 } from '../math/linalg3d';
 
-export type StageMode = 'ACTION' | 'PUZZLE' | 'HYBRID';
+export type DifficultyTier = '入門' | '基礎' | '標準' | '応用' | '挑戦';
 
-export type MedalRank = 'GOLD' | 'SILVER' | 'BRONZE' | 'CLEAR' | 'NONE';
+export type ChapterId = 'ch1-vectors' | 'ch2-matrices' | 'ch3-basis' | 'ch4-systems' | 'ch5-eigen';
 
-export interface MedalCriteria {
-  readonly gold: { readonly maxSteps: number; readonly maxEnergy: number };
-  readonly silver: { readonly maxSteps: number; readonly maxEnergy: number };
-  readonly bronze: { readonly maxSteps: number; readonly maxEnergy: number };
-}
+export type MathToolMode = 'vector' | 'vector-combo' | 'matrix';
 
-export interface WindZone {
+export type TileKind = 'normal' | 'start' | 'goal' | 'floating' | 'moving' | 'disappearing' | 'matrix';
+
+export interface PlatformTile {
   readonly id: string;
-  readonly label: string;
-  readonly rect: Rect2D;
-  readonly vectorAt: (timeSec: number) => Vec2;
+  readonly kind: TileKind;
+  /** Center position of the tile's TOP surface */
+  readonly center: Vec3;
+  readonly sizeX: number;
+  readonly sizeZ: number;
+  readonly thickness?: number;
+  readonly neonColor?: string;
+  /** For moving platforms: sinusoidal offset vector & angular speed */
+  readonly moveAmplitude?: Vec3;
+  readonly moveSpeed?: number;
+  /** For disappearing platforms: cycle period (s) and solid duration (s) */
+  readonly blinkPeriod?: number;
+  readonly blinkOnDuration?: number;
+  readonly blinkPhase?: number;
 }
 
-export interface SwitchTarget {
+export interface ObstacleBlock {
   readonly id: string;
-  readonly label: string;
-  readonly pos: Vec2;
-  readonly owner: 'primary' | 'coupled';
+  readonly box: Box3D;
+  readonly color?: string;
+  readonly label?: string;
+  /** If linked to a switch, barrier disappears once that switch is activated */
+  readonly unlockBySwitchId?: string;
 }
 
-export interface TimedGate {
-  readonly rect: Rect2D;
-  readonly period: number;
-  readonly openStart: number;
-  readonly openEnd: number;
-  readonly label: string;
-}
-
-export interface StageDefinition {
+export interface PushCubeSpec {
   readonly id: string;
-  readonly index: number;
-  readonly mode: StageMode;
+  readonly startPos: Vec3;
+  readonly targetSwitchId: string;
+  readonly switchPos: Vec3;
+  readonly label: string;
+}
+
+export interface TerminalDevice {
+  readonly id: string;
+  readonly pos: Vec3;
+  readonly label: string;
+  readonly targetMode: MathToolMode;
+  readonly targetEntity: 'player' | 'cube' | 'matrix';
+}
+
+export interface StarCriteria {
+  readonly threeStars: { readonly maxOps: number; readonly maxEnergy: number; readonly maxTimeSec: number };
+  readonly twoStars: { readonly maxOps: number; readonly maxEnergy: number };
+}
+
+export interface Stage3DDefinition {
+  readonly id: string;
+  readonly chapterId: ChapterId;
+  readonly code: string;
+  readonly difficulty: DifficultyTier;
   readonly title: string;
   readonly subtitle: string;
-  readonly conceptNote: string;
-  readonly clearCondition: string;
-  readonly bounds: Rect2D;
-  readonly start: Vec2;
-  readonly defaultVector: Vec2;
-  readonly goal?: Vec2;
-  readonly goalTolerance: number;
-  readonly walls: readonly Rect2D[];
-  readonly windZones?: readonly WindZone[];
-  readonly coupledProbe?: {
-    readonly start: Vec2;
-    readonly couplingMatrix: Mat2;
-    readonly couplingLabel: string;
+  readonly objectiveBanner: string;
+  readonly mathTopic: string;
+  readonly allowedModes: readonly MathToolMode[];
+  readonly defaultMode: MathToolMode;
+  readonly startPos: Vec3;
+  readonly goalPos: Vec3;
+  readonly defaultVec1: Vec3;
+  readonly defaultVec2?: Vec3;
+  /** Optional fixed basis vectors for linear combination stages (c1*a + c2*b) */
+  readonly basisComboVectors?: {
+    readonly a: Vec3;
+    readonly b: Vec3;
+    readonly labelA: string;
+    readonly labelB: string;
   };
-  readonly switches?: readonly SwitchTarget[];
-  readonly timedGate?: TimedGate;
-  readonly stepDurationSec?: number;
-  readonly energyTank: number;
-  readonly medals: MedalCriteria;
+  readonly tiles: readonly PlatformTile[];
+  readonly obstacles: readonly ObstacleBlock[];
+  readonly pushCube?: PushCubeSpec;
+  readonly terminals?: readonly TerminalDevice[];
+  readonly energyBudget: number;
+  readonly stars: StarCriteria;
   readonly hints: readonly string[];
 }
 
-export interface FormulaLogEntry {
+export interface ChapterDefinition {
+  readonly id: ChapterId;
+  readonly number: number;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly topics: readonly string[];
+  readonly comingSoon?: boolean;
+}
+
+export interface FormulaHistoryItem {
   readonly id: number;
-  readonly stepNumber: number;
-  readonly expression: string;
+  readonly opNumber: number;
+  readonly formula: string;
   readonly detail: string;
 }
 
-export interface QueuedVectorStep {
-  readonly id: number;
-  readonly rawVector: Vec2;
-  readonly scalar: number;
-  readonly sign: 1 | -1;
-  readonly transformId: TransformId;
-  readonly effectiveVector: Vec2;
-  readonly expression: string;
-}
-
-export interface Particle {
-  x: number;
-  y: number;
-  vx: number;
-  vy: number;
-  life: number;
-  maxLife: number;
-  color: string;
-  size: number;
-}
-
-export interface PuzzleSnapshot {
-  readonly primaryPos: Vec2;
-  readonly coupledPos: Vec2 | null;
-  readonly trailPrimary: readonly Vec2[];
-  readonly trailCoupled: readonly Vec2[];
-  readonly stepsUsed: number;
+export interface UndoSnapshot3D {
+  readonly playerPos: Vec3;
+  readonly cubePos: Vec3 | null;
+  readonly switchActive: boolean;
+  readonly matrixState: Mat2XZ;
+  readonly opsUsed: number;
   readonly energyUsed: number;
-  readonly logs: readonly FormulaLogEntry[];
+  readonly history: readonly FormulaHistoryItem[];
 }
 
-export interface FailureInfo {
-  readonly title: string;
-  readonly reason: string;
-  readonly point?: Vec2;
+export interface StageClearRecord {
+  readonly cleared: boolean;
+  readonly bestStars: number;
+  readonly bestOps: number;
+  readonly bestEnergy: number;
+  readonly bestTimeSec: number;
+}
+
+export interface VectorPreviewResult {
+  readonly valid: boolean;
+  readonly targetPos: Vec3;
+  readonly energyCost: number;
+  readonly hasLandingTile: boolean;
+  readonly blockedByObstacle: boolean;
+  readonly blockedReason?: string;
+  readonly hitPoint?: Vec3;
 }
